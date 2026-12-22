@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Memory Card ဂိမ်း (Offline)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #334155;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --card-back: linear-gradient(135deg, #2563eb, #0ea5e9);
+      --card-front: #f8fafc;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Myanmar", "Padauk", sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 70%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      text-align: center;
+      padding: 8px 0 4px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 4vw, 1.9rem);
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    header p {
+      margin: 6px 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      background: var(--panel);
+      padding: 10px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    button {
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 10px;
+      color: var(--text);
+      background: var(--panel-2);
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #0f172a;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+
+    button.restart {
+      background: var(--accent-2);
+      color: #052e16;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius);
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .board {
+      display: grid;
+      gap: 10px;
+      width: 100%;
+      margin: 4px auto 0;
+      perspective: 900px;
+    }
+
+    .board.cols-4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .board.cols-5 {
+      grid-template-columns: repeat(5, 1fr);
+    }
+
+    .card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 3.4;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card.flipped,
+    .card.matched {
+      transform: rotateY(180deg);
+    }
+
+    .card.matched {
+      cursor: default;
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+    }
+
+    .front {
+      background: var(--card-back);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      font-size: clamp(1.3rem, 5vw, 2rem);
+      color: rgba(255, 255, 255, 0.9);
+      font-weight: 800;
+    }
+
+    .back {
+      background: var(--card-front);
+      border: 2px solid #cbd5e1;
+      transform: rotateY(180deg);
+      font-size: clamp(1.6rem, 6.5vw, 2.7rem);
+    }
+
+    .card.matched .back {
+      background: #dcfce7;
+      border-color: #22c55e;
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.45);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: 1.5rem;
+      color: var(--accent-2);
+    }
+
+    .modal p {
+      margin: 6px 0;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .modal .summary {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 12px;
+      padding: 12px;
+      margin: 14px 0 18px;
+      display: flex;
+      justify-content: space-around;
+      font-weight: 700;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🧠 Memory Card ဂိမ်း</h1>
+      <p>အင်တာနက်မလို (Offline) တူညီတဲ့ ကတ်နှစ်ခုကို ရှာပြီး တွဲလိုက်ပါ</p>
+    </header>
+
+    <div class="controls" role="group" aria-label="Difficulty Controls">
+      <button class="diff-btn active" data-level="easy">လွယ် (4×3)</button>
+      <button class="diff-btn" data-level="medium">အလတ် (4×4)</button>
+      <button class="diff-btn" data-level="hard">ခက် (5×4)</button>
+      <button id="soundBtn" title="အသံ အဖွင့်/အပိတ်">🔊 အသံ</button>
+      <button id="restartBtn" class="restart">🔄 ပြန်စမယ်</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">လှုပ်ရှားမှု</div>
+        <div class="stat-value" id="movesEl">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">အချိန်</div>
+        <div class="stat-value" id="timerEl">00:00</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">အကောင်းဆုံး</div>
+        <div class="stat-value" id="bestEl">-</div>
+      </div>
+    </div>
+
+    <main id="board" class="board cols-4" aria-label="Memory Game Board"></main>
+
+    <div class="footer-note">
+      Offline PWA Version • တစ်ခါဖွင့်ပြီးတာနဲ့ အင်တာနက်ပိတ်ထားလည်း Home Screen Icon ကနေ တိုက်ရိုက်ဆော့နိုင်ပါတယ်။
+    </div>
+  </div>
+
+  <div id="winOverlay" class="overlay" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2>🎉 ဂုဏ်ယူပါတယ်!</h2>
+      <p>ကတ်အားလုံးကို တွဲပြီးသွားပါပြီ</p>
+      <div class="summary">
+        <div>လှုပ်ရှားမှု: <span id="winMoves">0</span></div>
+        <div>အချိန်: <span id="winTime">00:00</span></div>
+      </div>
+      <button id="playAgainBtn" class="restart" style="width: 100%; padding: 12px;">ထပ်ဆော့မယ်</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const LEVELS = {
+        easy: { cols: 4, pairs: 6 },
+        medium: { cols: 4, pairs: 8 },
+        hard: { cols: 5, pairs: 10 }
+      };
+
+      const SYMBOLS = [
+        "🚀", "🌟", "🔥", "🎯", "🎮", "💎",
+        "🍀", "🎧", "⚡", "🏆", "🧩", "🦊"
+      ];
+
+      let currentLevel = "easy";
+      let firstCard = null;
+      let secondCard = null;
+      let lockBoard = false;
+      let moves = 0;
+      let matchedPairs = 0;
+      let seconds = 0;
+      let timerId = null;
+      let started = false;
+      let soundOn = true;
+      let audioCtx = null;
+
+      const boardEl = document.getElementById("board");
+      const movesEl = document.getElementById("movesEl");
+      const timerEl = document.getElementById("timerEl");
+      const bestEl = document.getElementById("bestEl");
+      const restartBtn = document.getElementById("restartBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const winOverlay = document.getElementById("winOverlay");
+      const winMoves = document.getElementById("winMoves");
+      const winTime = document.getElementById("winTime");
+      const playAgainBtn = document.getElementById("playAgainBtn");
+      const diffBtns = document.querySelectorAll(".diff-btn");
+
+      function playTone(freq, duration = 0.08, type = "sine") {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        return `${m}:${s}`;
+      }
+
+      function getBestKey(level) {
+        return `memory_card_best_${level}`;
+      }
+
+      function loadBest() {
+        try {
+          const val = localStorage.getItem(getBestKey(currentLevel));
+          bestEl.textContent = val ? `${val} ကြိမ်` : "-";
+        } catch (e) {
+          bestEl.textContent = "-";
+        }
+      }
+
+      function saveBest(newMoves) {
+        try {
+          const key = getBestKey(currentLevel);
+          const old = localStorage.getItem(key);
+          if (!old || newMoves < Number(old)) {
+            localStorage.setItem(key, String(newMoves));
+            loadBest();
+          }
+        } catch (e) {}
+      }
+
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function startTimer() {
+        if (timerId) return;
+        timerId = setInterval(() => {
+          seconds += 1;
+          timerEl.textContent = formatTime(seconds);
+        }, 1000);
+      }
+
+      function stopTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function resetState() {
+        stopTimer();
+        firstCard = null;
+        secondCard = null;
+        lockBoard = false;
+        moves = 0;
+        matchedPairs = 0;
+        seconds = 0;
+        started = false;
+        movesEl.textContent = "0";
+        timerEl.textContent = "00:00";
+        winOverlay.classList.remove("show");
+        loadBest();
+      }
+
+      function initGame() {
+        resetState();
+        const cfg = LEVELS[currentLevel];
+        boardEl.className = `board cols-${cfg.cols}`;
+        boardEl.innerHTML = "";
+
+        const chosen = SYMBOLS.slice(0, cfg.pairs);
+        const deck = shuffle([...chosen, ...chosen]);
+
+        deck.forEach((symbol) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.dataset.symbol = symbol;
+
+          const front = document.createElement("div");
+          front.className = "face front";
+          front.textContent = "?";
+
+          const back = document.createElement("div");
+          back.className = "face back";
+          back.textContent = symbol;
+
+          card.appendChild(front);
+          card.appendChild(back);
+          card.addEventListener("click", () => onCardClick(card));
+          boardEl.appendChild(card);
+        });
+      }
+
+      function onCardClick(card) {
+        if (lockBoard || card === firstCard || card.classList.contains("matched")) return;
+
+        if (!started) {
+          started = true;
+          startTimer();
+        }
+
+        card.classList.add("flipped");
+        playTone(420, 0.06, "triangle");
+
+        if (!firstCard) {
+          firstCard = card;
+          return;
+        }
+
+        secondCard = card;
+        moves += 1;
+        movesEl.textContent = String(moves);
+        checkMatch();
+      }
+
+      function checkMatch() {
+        const isMatch = firstCard.dataset.symbol === secondCard.dataset.symbol;
+        if (isMatch) {
+          firstCard.classList.add("matched");
+          secondCard.classList.add("matched");
+          matchedPairs += 1;
+          playTone(660, 0.12, "sine");
+          firstCard = null;
+          secondCard = null;
+
+          if (matchedPairs === LEVELS[currentLevel].pairs) {
+            stopTimer();
+            saveBest(moves);
+            winMoves.textContent = String(moves);
+            winTime.textContent = formatTime(seconds);
+            setTimeout(() => {
+              playTone(880, 0.18, "sine");
+              winOverlay.classList.add("show");
+            }, 350);
+          }
+        } else {
+          lockBoard = true;
+          playTone(220, 0.1, "sawtooth");
+          setTimeout(() => {
+            firstCard.classList.remove("flipped");
+            secondCard.classList.remove("flipped");
+            firstCard = null;
+            secondCard = null;
+            lockBoard = false;
+          }, 700);
+        }
+      }
+
+      diffBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          diffBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentLevel = btn.dataset.level;
+          initGame();
+        });
+      });
+
+      soundBtn.addEventListener("click", () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? "🔊 အသံ" : "🔇 ပိတ်";
+      });
+
+      restartBtn.addEventListener("click", initGame);
+      playAgainBtn.addEventListener("click", initGame);
+
+      initGame();
+    })();
+  </script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

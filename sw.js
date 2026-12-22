@@ -1,10 +1,9 @@
-const CACHE_NAME = "memory-card-pwa-v1";
+const CACHE_NAME = "memory-card-pwa-v2";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
+  "./1797948499206.png",
 ];
 
 self.addEventListener("install", (event) => {
